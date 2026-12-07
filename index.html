@@ -1,0 +1,1034 @@
+<!--
+    sistema web de uma hamburgueria artesanal
+    a estrutura html, os estilos css e a logica javascript estão agora todos no mesmo arquivo para facilitar a hora da execução
+    os dados de pedidos e do carrinho são armazenados no localstorage do navegador
+-->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hamburgueria Artesanal - Sistema de Gestão & Pedidos</title>
+    <!-- os estilos abaixo controlam as cores, os espaçamentos, a organização e aparencia responsiva -->
+    <style>
+        /* variaveis globais: permite reutilizar as cores em diferentes componentes da interface */
+        /* paleta de cores reutilizavel em todo o sistema */
+        :root {
+            --primary: #d9534f;
+            --primary-dark: #c9302c;
+            --secondary: #f0ad4e;
+            --dark: #222;
+            --light: #f8f9fa;
+            --danger: #d9534f;
+            --success: #5cb85c;
+            --info: #5bc0de;
+        }
+
+        /* padroniza o calculo de dimensões e remove margens e preenchimentos padrão */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        /* estilo geral da pagina, incluindo fundo, cor do texto e espaçamento entre as linhas */
+        body {
+            background-color: #f4f6f9;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        /* barra superior com o nome do sistema e as informações de quem esta conectado */
+        header {
+            background-color: var(--dark);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* aparencia do titulo da hamburgueria dentro do cabeçalho */
+        header h1 {
+            font-size: 1.5rem;
+            color: var(--secondary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* organiza horizontalmente o identificador do usuario e o botao de saida */
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        /* parte visual que informa o perfil ou nome do usuario conectado */
+        .user-badge {
+            background: #444;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+
+        /* estilo do botao usado para sair do sistema e para ações de cancelamento */
+        .btn-logout {
+            background-color: var(--danger);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* limita a largura do conteudo e centraliza na pag */
+        .container {
+            max-width: 1100px;
+            margin: 20px auto;
+            padding: 0 15px;
+        }
+
+        /* estilo reutilizável dos paineis brancos */
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        /* classe para ocultar telas e elementos que não devem aparecer */
+        .hidden {
+            display: none !important;
+        }
+
+        /* TELA DE LOGIN */
+        /* define largura e posicionamento do cartao de login */
+        .login-box {
+            max-width: 450px;
+            margin: 50px auto;
+        }
+
+        /* cria espaçamento entre os campos de formularios */
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        /* mostra cada rotulo acima do campo correspondente */
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        /* padroniza a aparencia de caixas de texto, seletores e outros campos */
+        .form-control {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+
+        /* define o estilo comum de botões que ocupam toda a largura disponível */
+        .btn-block {
+            width: 100%;
+            padding: 12px;
+            font-size: 1rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        /* cor e texto dos botões de ação principal */
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+
+        /* altera a cor do botao principal quando o mouse passa por cima dele */
+        .btn-primary:hover {
+            background-color: var(--primary-dark);
+        }
+
+        /* estilo dos botoes que representam uma ação de sucesso ou conclusão */
+        .btn-success {
+            background-color: var(--success);
+            color: white;
+        }
+
+        /* estilo para botões secundários */
+        .btn-secondary {
+            background-color: #6c757d;
+            color: white;
+        }
+
+        /* CARDÁPIO E CLIENTE */
+        /* divide a area do cliente em 2 colunas: cardapio e carrinho */
+        .layout-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+
+        /* em telas menores, transforma o layout de 2 colunas em 1 coluna */
+        @media(max-width: 768px) {
+            .layout-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* organiza cada produto do cardápio em uma linha */
+        .menu-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #eee;
+            padding: 15px 0;
+        }
+
+        /* destaque ao nome de cada produto do cardapio */
+        .menu-item-details h4 {
+            font-size: 1.1rem;
+            color: #222;
+        }
+
+        /* estiliza a descrição complementar do produto */
+        .menu-item-details p {
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        /* destaca o preço de cada 1 dos produtos */
+        .menu-item-price {
+            font-weight: bold;
+            color: var(--primary-dark);
+            font-size: 1.1rem;
+            margin-right: 15px;
+        }
+
+        /* organiza as opções de personalização e permite que elas quebrem linha */
+        .customization-options {
+            margin-top: 8px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* apresenta cada opção adicional como uma etiqueta selecionavel */
+        .customization-options label {
+            font-size: 0.82rem;
+            background: #eee;
+            padding: 3px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        /* CARRINHO */
+        /* estilo do resumo do carrinho de compras */
+        .cart-summary {
+            background: #fafafa;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            padding: 15px;
+        }
+
+        /* organiza o nome e o preço de cada item no carrinho */
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px dashed #ccc;
+            font-size: 0.9rem;
+        }
+
+        /* destaca remoção e/ou adicionais escolhidos para o item */
+        .cart-item-customs {
+            font-size: 0.8rem;
+            color: #d9534f;
+            font-weight: bold;
+        }
+
+        /* mostra o valor total do carrinho com maior destaque */
+        .cart-total {
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-align: right;
+            margin: 15px 0;
+            color: var(--dark);
+        }
+
+        /* COZINHA */
+        /* organiza o titulo e os controles dos paineis internos */
+        .kitchen-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        /* organiza as abas dos pedidos na cozinha em uma grade */
+        .kitchen-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 20px;
+        }
+
+        /* aba de cada pedido exibido para a equipe da cozinha */
+        .order-card {
+            border: 2px solid #333;
+            border-radius: 8px;
+            background: #fff;
+            padding: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        /* mostra os pedidos que acabaram de ser recebidos */
+        .order-card.status-RECEBIDO {
+            border-color: #f0ad4e;
+            background-color: #fffdf5;
+        }
+
+        /* mostra os pedidos que estao sendo preparados */
+        .order-card.status-EM_PREPARO {
+            border-color: #5bc0de;
+            background-color: #f0faff;
+        }
+
+        /* mostra os pedidos prontos */
+        .order-card.status-PRONTO {
+            border-color: #5cb85c;
+            background-color: #f4fff4;
+        }
+
+        /* Cabeçalho do pedido com numero, tipo e horario. */
+        .order-header {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 2px solid #222;
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+            font-weight: bold;
+        }
+
+        /* destaca o id do pedido */
+        .order-id {
+            font-size: 1.2rem;
+        }
+
+        /* estiliza o horario em que o pedido foi registrado */
+        .order-time {
+            font-size: 0.85rem;
+            color: #555;
+        }
+
+        /* REQUISITO RNF2.4 - AVISOS GRANDES EM NEGRITO E VERMELHO */
+        /* aviso para que a cozinha não ignore personalizações */
+        .alert-customization {
+            background-color: #ffe6e6;
+            color: #cc0000;
+            font-weight: 900;
+            font-size: 1.15rem;
+            padding: 8px;
+            border-left: 5px solid #cc0000;
+            margin: 8px 0;
+            text-transform: uppercase;
+        }
+
+        /* organiza os botões de ação disponiveis em cada pedido */
+        .order-actions {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+
+        /* base visual compartilhada pelas mensagens de retorno ao usuario */
+        .alert-msg {
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+
+        /* mensagem de erro com fundo e borda em tons vermelhos */
+        .alert-msg.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        /* mensagem de sucesso com fundo e borda em tons verdes */
+        .alert-msg.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        /* estilo das abas para alternar entre login de cliente e equipe */
+        .tab-btn {
+            padding: 8px 16px;
+            background: #eee;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 4px 4px 0 0;
+        }
+
+        /* diferencia a aba que esta selecionada no momento */
+        .tab-btn.active {
+            background: var(--primary);
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- apresenta o nome da hamburgueria e depois do login, tambem mostra os dados do usuário -->
+    <header>
+        <h1>🍔 Hamburgueria Artesanal</h1>
+    <!-- este bloco começa oculto e aparece quando algum perfil entra no sistema -->
+        <div id="header-user-info" class="user-info hidden">
+            <span class="user-badge" id="user-badge-text">Cliente</span>
+            <button class="btn-logout" onclick="logout()">Sair</button>
+        </div>
+    </header>
+
+    <!-- container principal que envolve todas as telas do sistema -->
+    <div class="container">
+
+        <!-- TELA 1: LOGIN E ATALHOS -->
+        <div id="screen-login" class="card login-box">
+            <h2 style="text-align: center; margin-bottom: 20px;">Acesso ao Sistema</h2>
+            
+    <!-- onde sao exibidas mensagens de erro relacionadas ao acesso -->
+            <div id="login-alert"></div>
+
+    <!-- abas que alternam entre o login de cliente e o da equipe -->
+            <div style="display: flex; margin-bottom: 15px;">
+                <button class="tab-btn active" style="flex: 1;" onclick="switchLoginTab('cliente')">Área do Cliente</button>
+                <button class="tab-btn" style="flex: 1;" onclick="switchLoginTab('equipe')">Equipe Interna</button>
+            </div>
+
+            <!-- LOGIN CLIENTE -->
+    <!-- formulario inicial do cliente onde coleta seus dados e o tipo do pedido -->
+            <form id="form-login-cliente" onsubmit="loginCliente(event)">
+                <div class="form-group">
+    <!-- campo obrigatorio para identificar o cliente no pedido -->
+                    <label>Nome Completo *</label>
+                    <input type="text" id="cliente-nome" class="form-control" placeholder="Seu nome" required>
+                </div>
+                <div class="form-group">
+    <!-- campo obrigatorio para contato do cliente -->
+                    <label>Telefone / WhatsApp *</label>
+                    <input type="tel" id="cliente-telefone" class="form-control" placeholder="(35) 99999-9999" required>
+                </div>
+                <div class="form-group">
+    <!-- O seletor define se o pedido sera retirada ou entrega -->
+                    <label>Modalidade Inicial</label>
+                    <select id="cliente-modalidade" class="form-control" onchange="toggleEnderecoField()">
+                        <option value="RETIRADA">Retirada no Balcão (Pedido Rápido)</option>
+                        <option value="DELIVERY">Delivery (Entrega em Domicílio)</option>
+                    </select>
+                </div>
+    <!-- o endereço so é exibido e pedido quando a modalidade delivery for escolhida -->
+                <div id="group-endereco" class="form-group hidden">
+                    <label>Endereço Completo de Entrega *</label>
+                    <input type="text" id="cliente-endereco" class="form-control" placeholder="Rua, Número, Bairro">
+                </div>
+    <!-- o consentimento de privacidade é solicitado no delivery -->
+                <div id="group-lgpd" class="form-group hidden">
+                    <label style="font-weight: normal; font-size: 0.85rem;">
+                        <input type="checkbox" id="cliente-lgpd"> Aceito os Termos de Uso e a Política de Privacidade (LGPD - RE01).
+                    </label>
+                </div>
+                <button type="submit" class="btn-block btn-primary">Acessar Cardápio</button>
+            </form>
+
+            <!-- LOGIN EQUIPE INTERNA -->
+    <!-- formulario de autenticação para os perfis internos cozinha e caixa -->
+            <form id="form-login-equipe" class="hidden" onsubmit="loginEquipe(event)">
+                <div class="form-group">
+                    <label>Usuário</label>
+                    <input type="text" id="equipe-user" class="form-control" placeholder="Ex: cozinha ou caixa" required>
+                </div>
+                <div class="form-group">
+                    <label>Senha</label>
+                    <input type="password" id="equipe-pass" class="form-control" placeholder="Senha" required>
+                </div>
+                <button type="submit" class="btn-block btn-primary">Entrar no Painel</button>
+                <p style="font-size: 0.8rem; color: #777; margin-top: 10px; text-align: center;">
+                    Acesso teste: <b>cozinha</b> / <b>123</b> ou <b>caixa</b> / <b>123</b>
+                </p>
+            </form>
+        </div>
+
+        <!-- TELA 2: CARDAPIO DO CLIENTE -->
+    <!-- tela de pedidos do cliente com o cardapio e o carrinho -->
+        <div id="screen-cliente" class="hidden">
+            <div id="cliente-alert"></div>
+            
+            <div class="layout-grid">
+                <!-- CARDAPIO -->
+                <div class="card">
+                    <h2>Cardápio Artesanal</h2>
+                    <p style="color: #666; font-size: 0.9rem; margin-bottom: 15px;">Monte seu lanche e adicione restrições ou extras.</p>
+
+    <!-- preenche dinamicamente com os produtos do cardapio -->
+                    <div id="menu-list"></div>
+                </div>
+
+                <!-- CARRINHO DE COMPRAS -->
+                <div class="card">
+                    <h3>🛒 Seu Carrinho</h3>
+                    <p id="cart-mode-badge" style="font-size: 0.85rem; color: #555; margin-bottom: 10px; font-weight: bold;"></p>
+                    
+    <!-- lista os produtos selecionados pelo cliente -->
+                    <div id="cart-items-container">
+                        <p style="color: #888; font-style: italic;">Seu carrinho está vazio.</p>
+                    </div>
+
+                    <div class="cart-total">
+                        Total: R$ <span id="cart-total-value">0,00</span>
+                    </div>
+
+    <!-- confirma o carrinho e grava um novo pedido para a cozinha -->
+                    <button class="btn-block btn-success" onclick="finalizarPedido()">Confirmar e Enviar Pedido</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TELA 3: PAINEL DA COZINHA (REQUISITO RNF2.1 e RNF2.4) -->
+    <!-- painel usado pela cozinha para visualizar pedidos e avançar seus estados -->
+        <div id="screen-cozinha" class="hidden card">
+            <div class="kitchen-header">
+                <h2>🔥 Painel da Cozinha (Chapeiro)</h2>
+                <div>
+                    <span style="font-size: 0.85rem; color: #666; margin-right: 10px;">Atualização auto (5s)</span>
+                    <button class="btn-primary" style="padding: 6px 12px; border-radius: 4px; border:none; cursor:pointer;" onclick="renderCozinha()">Atualizar Agora</button>
+                </div>
+            </div>
+            
+    <!-- area em que as abas dos pedidos ativos são compilados -->
+            <div id="kitchen-orders-container" class="kitchen-grid"></div>
+        </div>
+
+        <!-- TELA 4: PAINEL DO CAIXA -->
+    <!-- painel para consultar, concluir ou cancelar pedidos -->
+        <div id="screen-caixa" class="hidden card">
+            <div class="kitchen-header">
+                <h2>💰 Painel do Caixa & Gestão</h2>
+                <div>
+                    <button class="btn-primary" style="padding: 6px 12px; border-radius: 4px; border:none; cursor:pointer; margin-right: 10px;" onclick="renderCaixa()">Atualizar Lista</button>
+                    <button class="btn-logout" style="padding: 6px 12px; border-radius: 4px; border:none; cursor:pointer;" onclick="limparCaixa()">Zerar Caixa</button>
+                </div>
+            </div>
+            
+            <!-- RESUMO DO CAIXA -->
+            <div style="background-color: #d4edda; border: 1px solid #c3e6cb; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
+                <h3 style="color: #155724; margin: 0 0 5px 0;">Controle de Caixa</h3>
+                <p style="color: #155724; font-size: 1.2rem; margin: 0;">Total Recebido (Entregues): <strong>R$ <span id="caixa-total-valor">0,00</span></strong></p>
+            </div>
+
+    <!-- Tabela criada com os pedidos registrados -->
+            <div id="cashier-orders-container"></div>
+        </div>
+
+    </div>
+
+    <!-- logica da aplicação: dados, login, carrinho, pedidos e paineis internos -->
+    <script>
+        // BANCO DE DADOS EM LOCALSTORAGE
+        // lista fixa de produtos, cada objeto contem um id, nome, descrição e preço base
+        const MENU_DATA = [
+            { id: 1, nome: "X-Burguer Tradicional", desc: "Pão artesanal, hambúrguer 180g, queijo prato e maionese da casa.", preco: 25.00 },
+            { id: 2, nome: "X-Bacon Especial", desc: "Pão brioche, hambúrguer 180g, muito bacon crocante e cheddar cremoso.", preco: 32.00 },
+            { id: 3, nome: "Double Smash Burger", desc: "Dois hambúrgueres smash 90g, queijo cheddar duplo e picles.", preco: 28.00 },
+            { id: 4, nome: "Batata Frita Rústica", desc: "Porção individual de batatas rústicas com tempero da casa.", preco: 14.00 }
+        ];
+
+        // variavel de sessão em memória guarda o perfil e os dados do usuario conectado
+        let currentUser = null;
+        // array temporário com os produtos e personalizações adicionados ao carrinho
+        let cart = [];
+        // guarda o id do temporizador de atualização automatica da cozinha
+        let kitchenInterval = null;
+
+        // INICIALIZAÇÃO
+        // Quando a pagina termina de carregar, inicializa os pedidos, monta o cardapio e recupera o carrinho
+        window.onload = function() {
+            // cria a coleção de pedidos apenas na primeira visita, sem apagar dados ja existentes
+            if(!localStorage.getItem('hamburgueria_pedidos')) {
+                localStorage.setItem('hamburgueria_pedidos', JSON.stringify([]));
+            }
+            renderMenu();
+            recuperarSessaoCarrinho(); // RNF1.3
+        };
+
+        // GESTÃO DE TELAS E SESSÃO
+        // alterna a aba visivel do login entre cliente e equipe interna
+        function switchLoginTab(type) {
+            const btns = document.querySelectorAll('.tab-btn');
+            btns.forEach(b => b.classList.remove('active'));
+            if(type === 'cliente') {
+                btns[0].classList.add('active');
+                document.getElementById('form-login-cliente').classList.remove('hidden');
+                document.getElementById('form-login-equipe').classList.add('hidden');
+            } else {
+                btns[1].classList.add('active');
+                document.getElementById('form-login-cliente').classList.add('hidden');
+                document.getElementById('form-login-equipe').classList.remove('hidden');
+            }
+        }
+
+        // mostra ou esconde endereço e consentimento de privacidade de acordo com o tipo do pedido
+        function toggleEnderecoField() {
+            const mod = document.getElementById('cliente-modalidade').value;
+            const endGroup = document.getElementById('group-endereco');
+            const lgpdGroup = document.getElementById('group-lgpd');
+            if(mod === 'DELIVERY') {
+                endGroup.classList.remove('hidden');
+                lgpdGroup.classList.remove('hidden');
+                document.getElementById('cliente-endereco').required = true;
+            } else {
+                endGroup.classList.add('hidden');
+                lgpdGroup.classList.add('hidden');
+                document.getElementById('cliente-endereco').required = false;
+            }
+        }
+
+        // valida os dados do cliente e abre o cardapio quando o cadastro inicial é aceito
+        function loginCliente(e) {
+            e.preventDefault();
+            // le os campos do formulario para montar o perfil temporario do cliente
+            const nome = document.getElementById('cliente-nome').value;
+            const telefone = document.getElementById('cliente-telefone').value;
+            const modalidade = document.getElementById('cliente-modalidade').value;
+            const endereco = document.getElementById('cliente-endereco').value;
+            const lgpd = document.getElementById('cliente-lgpd').checked;
+
+            // no delivery o endereço e aceite da politica de privacidade sao obrigatorios
+            if(modalidade === 'DELIVERY') {
+                if(!endereco.trim()) {
+                    showLoginAlert("RNF1.4 Error: O endereço é obrigatório para Delivery!", "error");
+                    return;
+                }
+                if(!lgpd) {
+                    showLoginAlert("RE01 Error: É necessário aceitar os termos da LGPD!", "error");
+                    return;
+                }
+            }
+
+            // registra os dados usados para associar o pedido ao cliente
+            currentUser = { role: 'CLIENTE', nome, telefone, modalidade, endereco };
+            
+            document.getElementById('screen-login').classList.add('hidden');
+            document.getElementById('screen-cliente').classList.remove('hidden');
+            showUserHeader(`Cliente: ${nome}`, 'CLIENTE');
+            document.getElementById('cart-mode-badge').innerText = `Modalidade: ${modalidade}`;
+        }
+
+        // confere as credenciais de teste e encaminha o usuario para a aba correspondente
+        function loginEquipe(e) {
+            e.preventDefault();
+            const user = document.getElementById('equipe-user').value.toLowerCase().trim();
+            const pass = document.getElementById('equipe-pass').value.trim();
+
+            // logins demonstrativos do prototipo
+            if(user === 'cozinha' && pass === '123') {
+                currentUser = { role: 'COZINHA', nome: 'Chapeiro' };
+                document.getElementById('screen-login').classList.add('hidden');
+                document.getElementById('screen-cozinha').classList.remove('hidden');
+                showUserHeader("Painel Cozinha", "COZINHA");
+                renderCozinha();
+                startKitchenPolling();
+            } else if(user === 'caixa' && pass === '123') {
+                currentUser = { role: 'CAIXA', nome: 'Caixa / Gestão' };
+                document.getElementById('screen-login').classList.add('hidden');
+                document.getElementById('screen-caixa').classList.remove('hidden');
+                showUserHeader("Painel Caixa", "CAIXA");
+                renderCaixa();
+            } else {
+                showLoginAlert("Usuário ou senha incorretos!", "error");
+            }
+        }
+
+        // termina a sessao em memoria, interrompe a atualização automatica e volta para a tela de login
+        function logout() {
+            currentUser = null;
+            if(kitchenInterval) clearInterval(kitchenInterval);
+            document.getElementById('screen-login').classList.remove('hidden');
+            document.getElementById('screen-cliente').classList.add('hidden');
+            document.getElementById('screen-cozinha').classList.add('hidden');
+            document.getElementById('screen-caixa').classList.add('hidden');
+            document.getElementById('header-user-info').classList.add('hidden');
+        }
+
+        // atualiza o texto do cabeçalho para indicar quem esta usando o sistema
+        function showUserHeader(text, role) {
+            const headerInfo = document.getElementById('header-user-info');
+            const badge = document.getElementById('user-badge-text');
+            badge.innerText = text;
+            headerInfo.classList.remove('hidden');
+        }
+
+        // mostra uma mensagem de erro ou alerta na area de login
+        function showLoginAlert(msg, type) {
+            const box = document.getElementById('login-alert');
+            box.innerHTML = `<div class="alert-msg ${type}">${msg}</div>`;
+        }
+
+        // CARDAPIO E CARRINHO
+        // Constroi a lista de produtos do cardapio a partir do array MENU_DATA
+        function renderMenu() {
+            const list = document.getElementById('menu-list');
+            list.innerHTML = '';
+
+            // percorre os produtos e gera o HTML de cada linha do cardapio
+            MENU_DATA.forEach(item => {
+                let opcoesCustomizacao = '';
+                
+                // se for a Batata Frita (id: 4)
+                if (item.id === 4) {
+                    opcoesCustomizacao = `
+                        <label><input type="checkbox" id="add-bacon-${item.id}"> Adicional Bacon (+ R$ 6,00)</label>
+                        <label><input type="checkbox" id="add-cheddar-${item.id}"> Adicional Cheddar (+ R$ 4,00)</label>
+                    `;
+                } else {
+                    // para os lanches (ids: 1, 2, 3)
+                    opcoesCustomizacao = `
+                        <label><input type="checkbox" id="sem-queijo-${item.id}"> Sem Queijo</label>
+                        <label><input type="checkbox" id="extra-bacon-${item.id}"> Extra Bacon (+ R$ 6,00)</label>
+                        <label><input type="checkbox" id="extra-cheddar-${item.id}"> Extra Cheddar (+ R$ 4,00)</label>
+                    `;
+                }
+
+                list.innerHTML += `
+                    <div class="menu-item">
+                        <div class="menu-item-details">
+                            <h4>${item.nome}</h4>
+                            <p>${item.desc}</p>
+                            <div class="customization-options">
+                                ${opcoesCustomizacao}
+                            </div>
+                        </div>
+                        <div style="display:flex; align-items:center;">
+                            <span class="menu-item-price">R$ ${item.preco.toFixed(2).replace('.', ',')}</span>
+                            <button class="btn-primary" style="padding: 8px 12px; border:none; border-radius:4px; cursor:pointer;" onclick="adicionarAoCarrinho(${item.id})">+ Adicionar</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // le as personalizações marcadas, calcula o preço final e adiciona uma unidade ao carrinho
+        function adicionarAoCarrinho(itemId) {
+            const itemOriginal = MENU_DATA.find(i => i.id === itemId);
+            let customizacoes = [];
+            let precoFinal = itemOriginal.preco;
+
+            // batata possui adicionais próprios e os lanches possuem opções de queijo e extras
+            if (itemId === 4) { // batatas
+                const addBacon = document.getElementById(`add-bacon-${itemId}`)?.checked;
+                const addCheddar = document.getElementById(`add-cheddar-${itemId}`)?.checked;
+
+                if (addBacon) {
+                    customizacoes.push("ADICIONAL BACON");
+                    precoFinal += 6.00;
+                }
+                if (addCheddar) {
+                    customizacoes.push("ADICIONAL CHEDDAR");
+                    precoFinal += 4.00;
+                }
+            } else { // lanches
+                const semQueijo = document.getElementById(`sem-queijo-${itemId}`)?.checked;
+                const extraBacon = document.getElementById(`extra-bacon-${itemId}`)?.checked;
+                const extraCheddar = document.getElementById(`extra-cheddar-${itemId}`)?.checked;
+
+                if (semQueijo) customizacoes.push("SEM QUEIJO");
+                
+                if (extraBacon) {
+                    customizacoes.push("EXTRA BACON");
+                    precoFinal += 6.00;
+                }
+                if (extraCheddar) {
+                    customizacoes.push("EXTRA CHEDDAR");
+                    precoFinal += 4.00;
+                }
+            }
+
+            // gera um id local para esta unidade e armazena suas escolhas
+            cart.push({
+                cartId: Date.now() + Math.random(),
+                nome: itemOriginal.nome,
+                preco: precoFinal,
+                customizacoes: customizacoes
+            });
+
+            salvarSessaoCarrinho(); // RNF1.3
+            renderCarrinho();
+        }
+
+        // RNF1.1: CALCULAR PREÇO TOTAL DO CARRINHO EM MENOS DE 2 SEGUNDOS
+        // atualiza a lista do carrinho e recalcula a soma dos preços
+        function renderCarrinho() {
+            const container = document.getElementById('cart-items-container');
+            const totalEl = document.getElementById('cart-total-value');
+            
+            if(cart.length === 0) {
+                container.innerHTML = '<p style="color: #888; font-style: italic;">Seu carrinho está vazio.</p>';
+                totalEl.innerText = '0,00';
+                return;
+            }
+
+            container.innerHTML = '';
+            // somador do preço de todos os itens atualmente no carrinho
+            let total = 0;
+
+            cart.forEach((item, idx) => {
+                total += item.preco;
+                const customsHtml = item.customizacoes.length > 0 ? `<div class="cart-item-customs">${item.customizacoes.join(', ')}</div>` : '';
+                
+                container.innerHTML += `
+                    <div class="cart-item">
+                        <div>
+                            <strong>${item.nome}</strong>
+                            ${customsHtml}
+                        </div>
+                        <div>
+                            <span>R$ ${item.preco.toFixed(2).replace('.', ',')}</span>
+                            <button style="background:none; border:none; color:red; cursor:pointer; margin-left:8px;" onclick="removerDoCarrinho(${idx})">✖</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            totalEl.innerText = total.toFixed(2).replace('.', ',');
+        }
+
+        // remove do carrinho o item correspondente a posição informada
+        function removerDoCarrinho(idx) {
+            cart.splice(idx, 1);
+            salvarSessaoCarrinho();
+            renderCarrinho();
+        }
+
+        // salva carrinho temporario no armazenamento local do navegador
+        function salvarSessaoCarrinho() {
+            localStorage.setItem('hamburgueria_carrinho_temp', JSON.stringify(cart));
+        }
+
+        // tenta restaurar o carrinho salvo anteriormente e redesenha sua visualização
+        function recuperarSessaoCarrinho() {
+            const saved = localStorage.getItem('hamburgueria_carrinho_temp');
+            if(saved) {
+                try {
+                    cart = JSON.parse(saved);
+                    renderCarrinho();
+                } catch(e) { cart = []; }
+            }
+        }
+
+        // valida se ha itens, cria o pedido, salva os dados e limpa o carrinho
+        function finalizarPedido() {
+            if(cart.length === 0) {
+                alert("Adicione pelo menos um item ao carrinho!");
+                return;
+            }
+
+            // recupera os pedidos existentes, se não houver dados validos, começa com uma lista vazia
+            const pedidosAtuais = JSON.parse(localStorage.getItem('hamburgueria_pedidos')) || [];
+            const total = cart.reduce((acc, i) => acc + i.preco, 0);
+
+            // consolida os dados do cliente, itens, total e status inicial do pedido
+            const novoPedido = {
+                id: Math.floor(1000 + Math.random() * 9000),
+                dataHora: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                cliente: currentUser.nome,
+                telefone: currentUser.telefone,
+                modalidade: currentUser.modalidade,
+                endereco: currentUser.endereco || "N/A (Retirada Balcão)",
+                itens: cart,
+                valorTotal: total,
+                status: 'RECEBIDO' // RECEBIDO -> EM PREPARO -> PRONTO -> ENTREGUE/CANCELADO
+            };
+
+            pedidosAtuais.push(novoPedido);
+            localStorage.setItem('hamburgueria_pedidos', JSON.stringify(pedidosAtuais));
+
+            // limpa o carrinho
+            cart = [];
+            salvarSessaoCarrinho();
+            renderCarrinho();
+
+            const alertContainer = document.getElementById('cliente-alert');
+            alertContainer.innerHTML = `<div class="alert-msg success">Pedido #${novoPedido.id} enviado para a cozinha com sucesso! Acompanhe o status.</div>`;
+            setTimeout(() => { alertContainer.innerHTML = ''; }, 5000);
+        }
+
+        // COZINHA (CHAPEIRO) - REQUISITO RNF2.1 (5s) e RNF2.4 (AVISOS EM NEGRITO VERMELHO)
+        // ativa a atualização automatica do painel da cozinha a cada 5 segundos
+        function startKitchenPolling() {
+            if(kitchenInterval) clearInterval(kitchenInterval);
+            kitchenInterval = setInterval(() => {
+                if(currentUser && currentUser.role === 'COZINHA') {
+                    renderCozinha();
+                }
+            }, 5000); // atualização automática a cada 5 segundos
+        }
+
+        // busca os pedidos armazenados e mostra somente os que ainda estao na fila de preparo
+        function renderCozinha() {
+            const container = document.getElementById('kitchen-orders-container');
+            const pedidos = JSON.parse(localStorage.getItem('hamburgueria_pedidos')) || [];
+
+            // filtra pedidos ativos para a cozinha
+            // acompanha apenas pedidos recebidos ou que ja começaram a ser preparados
+            const pedidosAtivos = pedidos.filter(p => p.status === 'RECEBIDO' || p.status === 'EM PREPARO');
+
+            if(pedidosAtivos.length === 0) {
+                container.innerHTML = '<p style="color:#777; grid-column: 1/-1; text-align:center;">Nenhum pedido na fila da chapa no momento.</p>';
+                return;
+            }
+
+            container.innerHTML = '';
+
+            pedidosAtivos.forEach(p => {
+                let itensHtml = '';
+                
+                p.itens.forEach(item => {
+                    let alertCustom = '';
+                    // Destaca as restrições e os adicionais
+                    if(item.customizacoes && item.customizacoes.length > 0) {
+                        // REQUISITO RNF2.4 - ATENÇAÕ
+                        alertCustom = `<div class="alert-customization">⚠️ ATENÇÃO: ${item.customizacoes.join(' | ')}</div>`;
+                    }
+
+                    itensHtml += `
+                        <div style="margin-bottom: 10px; border-bottom: 1px solid #ddd; padding-bottom: 5px;">
+                            <strong>1x ${item.nome}</strong>
+                            ${alertCustom}
+                        </div>
+                    `;
+                });
+
+                let actionBtn = '';
+                // O botão disponivel depende do estado atual
+                //iniciar preparo ou marcar como pronto
+                if(p.status === 'RECEBIDO') {
+                    actionBtn = `<button class="btn-block btn-primary" onclick="atualizarStatusPedido(${p.id}, 'EM PREPARO')">Iniciar Preparo</button>`;
+                } else if(p.status === 'EM PREPARO') {
+                    actionBtn = `<button class="btn-block btn-success" onclick="atualizarStatusPedido(${p.id}, 'PRONTO')">Marcar como PRONTO</button>`;
+                }
+
+                container.innerHTML += `
+                    <div class="order-card status-${p.status}">
+                        <div class="order-header">
+                            <span class="order-id">#${p.id} (${p.modalidade})</span>
+                            <span class="order-time">${p.dataHora}</span>
+                        </div>
+                        <p style="font-size:0.9rem; margin-bottom:10px;">Cliente: <b>${p.cliente}</b></p>
+                        ${itensHtml}
+                        <p style="margin-top:10px;">Status Atual: <b>${p.status}</b></p>
+                        <div class="order-actions">
+                            ${actionBtn}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // TELA DO CAIXA
+        // calcula o total recebido e monta a tabela de pedidos para a equipe do caixa
+        function renderCaixa() {
+            const container = document.getElementById('cashier-orders-container');
+            const pedidos = JSON.parse(localStorage.getItem('hamburgueria_pedidos')) || [];
+
+            // considera como valor recebido somente pedidos como ENTREGUE
+            const totalCaixa = pedidos
+                .filter(p => p.status === 'ENTREGUE')
+                .reduce((acc, p) => acc + p.valorTotal, 0);
+            
+            // ATUALIZA O VALOR NA TELA
+            document.getElementById('caixa-total-valor').innerText = totalCaixa.toFixed(2).replace('.', ',');
+
+            if(pedidos.length === 0) {
+                container.innerHTML = '<p style="color:#777;">Nenhum pedido registrado no sistema.</p>';
+                return;
+            }
+
+            let html = `
+                <table style="width:100%; border-collapse:collapse; margin-top:10px; background:white;">
+                    <thead>
+                        <tr style="background:#333; color:white; text-align:left;">
+                            <th style="padding:10px;">#ID</th>
+                            <th style="padding:10px;">Cliente</th>
+                            <th style="padding:10px;">Modalidade</th>
+                            <th style="padding:10px;">Total</th>
+                            <th style="padding:10px;">Status</th>
+                            <th style="padding:10px;">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            // inverte a lista para mostrar os pedidos mais recentes primeiro
+            pedidos.reverse().forEach(p => {
+                html += `
+                    <tr style="border-bottom: 1px solid #ddd;">
+                        <td style="padding:10px;"><b>#${p.id}</b></td>
+                        <td style="padding:10px;">${p.cliente}<br><small>${p.telefone}</small></td>
+                        <td style="padding:10px;">
+                            <b>${p.modalidade}</b>
+                            ${p.modalidade === 'DELIVERY' ? `<br><small style="color:#c9302c;"> ${p.endereco}</small>` : ''}
+                        </td>
+                        <td style="padding:10px;">R$ ${p.valorTotal.toFixed(2).replace('.', ',')}</td>
+                        <td style="padding:10px;"><b>${p.status}</b></td>
+                        <td style="padding:10px;">
+                            ${p.status !== 'CANCELADO' && p.status !== 'ENTREGUE' ? `
+                                <button class="btn-success" style="padding:5px 10px; border:none; border-radius:3px; cursor:pointer;" onclick="atualizarStatusPedido(${p.id}, 'ENTREGUE')">Finalizar</button>
+                                <button class="btn-logout" style="padding:5px 10px; border:none; border-radius:3px; cursor:pointer;" onclick="atualizarStatusPedido(${p.id}, 'CANCELADO')">Cancelar</button>
+                            ` : '<span style="color:#777;">Concluído</span>'}
+                        </td>
+                    </tr>
+                `;
+            });
+
+            html += '</tbody></table>';
+            container.innerHTML = html;
+        }
+
+        // localiza um pedido pelo id, altera seu status e atualiza o painel atual
+        function atualizarStatusPedido(id, novoStatus) {
+            const pedidos = JSON.parse(localStorage.getItem('hamburgueria_pedidos')) || [];
+            // procura a posição do pedido pelo id para atualizar o registro correto
+            const idx = pedidos.findIndex(p => p.id === id);
+            
+            if(idx !== -1) {
+                pedidos[idx].status = novoStatus;
+                localStorage.setItem('hamburgueria_pedidos', JSON.stringify(pedidos));
+                
+                if(currentUser.role === 'COZINHA') renderCozinha();
+                if(currentUser.role === 'CAIXA') renderCaixa();
+            }
+        }
+
+        //LIMPAR O CAIXA
+        // solicita confirmação e se autorizado apaga todos os pedidos armazenados
+        function limparCaixa() {
+            // a confirmação evita uma limpeza acidental
+            if(confirm("ATENÇÃO: Tem certeza que deseja apagar TODOS os pedidos do sistema? O valor do caixa será zerado. Esta ação não pode ser desfeita.")) {
+                localStorage.setItem('hamburgueria_pedidos', JSON.stringify([]));
+                renderCaixa();
+            }
+        }
+        // obs:localstorage mantem os dados no navegador e não sincroniza automaticamente com outros computadores (banco de dados local somente para teste)
+    </script>
+</body>
+</html>
